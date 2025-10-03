@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Petitions</h1>
+<a href="{% url 'petition:create_petition' %}">Create a new petition</a>
+<ul >
+    {% for petition in petitions %}
+        <li>
+            {{ petition.name }} -Votes: {{ petition.count }}
+            {% if user.is_authenticated and user not in petition.voters.all %}
+                <form method="post" action="{% url 'petition:vote_petition' petition.id %}">
+                {% csrf_token %}
+                <button type="submit">Yes</button>
+                </form>
+            {% else %}
+                <button disabled>You already voted</button>               
+         </li>
+        {% endif %}
+        {% endfor %}
+</ul>
+{% endblock content %}
