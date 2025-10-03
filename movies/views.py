@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Movie, Review
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 def index(request):
     search_term = request.GET.get('search')
     if search_term:
@@ -13,14 +14,18 @@ def index(request):
     return render(request, 'movies/index.html',
                 {'template_data': template_data})
 def show(request, id):
-    movie = Movie.objects.get(id=id)
-    reviews = Review.objects.filter(movie=movie)
-    template_data = {}
-    template_data['title'] = movie.name
-    template_data['movie'] = movie
-    template_data['reviews'] = reviews
-    return render(request, 'movies/show.html',
-                {'template_data': template_data})
+    movie = get_object_or_404(Movie, id=id)
+    
+    # Use review_set since no related_name is defined
+    reviews = movie.reviews.annotate(upvote_count=Count('upvotes')).order_by('-upvote_count', '-date')
+
+    template_data = {
+        'title': movie.name,
+        'movie': movie,
+        'reviews': reviews
+    }
+
+    return render(request, 'movies/show.html', {'template_data': template_data})
 @login_required
 def create_review(request, id):
     if request.method == 'POST' and request.POST['comment'] != '':
@@ -56,4 +61,16 @@ def delete_review(request, id, review_id):
     review = get_object_or_404(Review, id=review_id, user=request.user)
     review.delete()
     return redirect('movies.show', id=id)
+
+@login_required
+def like_review(request, review_id):
+    review = get_object_or_404(Review, id=review_id)
+    user = request.user
+
+    if user in review.upvotes.all():
+        review.upvotes.remove(user)  # allows unlike
+    else:
+        review.upvotes.add(user)
+
+    return redirect(request.META.get('HTTP_REFERER', '/'))
 # Create your views here.
